@@ -4,6 +4,9 @@ class Provider::KlutchAdapter < Provider::Base
 
   # Register this adapter with the factory
   Provider::Factory.register("KlutchAccount", self)
+  declares_connection key: "klutch", name: "Klutch", panel: true,
+                      metadata: { region: "US", kinds: %w[Bank], maturity: :alpha, logo_text: "KL", logo_color: "#65a30d", domain: "klutchcard.com" },
+                      lists: { settings_page: ->(items) { items.where.not(client_id: [ nil, "" ]).ordered.select(:id) } }
 
   # Define which account types this provider supports
   def self.supported_account_types
