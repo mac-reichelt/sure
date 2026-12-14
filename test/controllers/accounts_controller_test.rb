@@ -212,6 +212,38 @@ class AccountsControllerTest < ActionDispatch::IntegrationTest
                   count: 1
   end
 
+  test "index renders Klutch connections and linked accounts for an admin" do
+    item = @user.family.klutch_items.create!(name: "Klutch", client_id: "test_id", secret_key: "test_secret")
+    item.klutch_accounts.create!(name: "Klutch card", currency: "USD", klutch_account_id: "card").ensure_account_provider!(accounts(:credit_card))
+
+    get accounts_url
+
+    assert_response :success
+    assert_select "##{dom_id(item)}" do
+      assert_select "turbo-frame##{dom_id(accounts(:credit_card))}"
+      assert_select "form[action=?]", klutch_item_path(item)
+    end
+  end
+
+  test "index limits Klutch accounts and connection actions for members" do
+    item = @user.family.klutch_items.create!(name: "Klutch", client_id: "test_id", secret_key: "test_secret")
+    item.klutch_accounts.create!(name: "Shared", currency: "USD", klutch_account_id: "shared").ensure_account_provider!(accounts(:depository))
+    item.klutch_accounts.create!(name: "Private", currency: "USD", klutch_account_id: "private").ensure_account_provider!(accounts(:investment))
+    sign_in users(:family_member)
+
+    get accounts_url
+
+    assert_response :success
+    assert_select "##{dom_id(item)}" do
+      assert_select "turbo-frame##{dom_id(accounts(:depository))}", count: 1
+      assert_select "turbo-frame##{dom_id(accounts(:investment))}", count: 0
+      assert_select "form[action=?]", klutch_item_path(item), count: 0
+      assert_select "form[action=?]", sync_klutch_item_path(item), count: 0
+      assert_select "a[href=?]", sync_klutch_item_path(item), count: 0
+      assert_select "a[href=?]", setup_accounts_klutch_item_path(item), count: 0
+    end
+  end
+
   test "index renders kraken items" do
     kraken_item = kraken_items(:one)
     get accounts_url
